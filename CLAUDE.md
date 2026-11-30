@@ -48,9 +48,12 @@ config/              rcm-mapping.ts, sampling.ts
 lib/db.ts            Prisma client (append-only audit guard)
 lib/audit.ts         audit() helper
 lib/domain/enums.ts  Zod enums and UK display labels
-lib/rcm/             RCM normalisation (import arrives in Phase 1)
+lib/engagement.ts    assertEditable() – call at the start of every mutation (lock guard)
+lib/rcm/             normalise.ts, parse.ts (validation + diff, pure), import.ts (versioned import)
+lib/scripts/         test-script lifecycle (generate, regenerate, edit, approve, revise)
+lib/ai/              client.ts (provider, AI on/off, cost), errors.ts, prompts/ (versioned)
+lib/text/            word-level diff
 lib/storage/         StorageProvider interface and local implementation
-lib/ai/prompts/      versioned prompts (Phase 1 onwards)
 prisma/              schema, migrations, seed.ts
 fixtures/            sample RCMs, population and synthetic evidence; data/rcm.ts is the source
 scripts/             generate-fixtures.ts, lib/msg-writer.ts
@@ -69,6 +72,7 @@ npm run lint
 npm run db:migrate     # create/apply a migration after editing schema.prisma
 npm run db:seed        # idempotent: skips if users exist
 npm run fixtures       # regenerate /fixtures (needs Playwright Chromium)
+npm run ai:smoke       # LIVE: draft TOD+TOE for every control via the Claude API (costs money)
 ```
 
 To reset the dev database: stop the dev server, delete `prisma/dev.db`, then run `npx prisma migrate deploy && npm run db:seed`. (`prisma migrate reset` refuses to run under an AI agent without explicit user consent.)
@@ -88,16 +92,29 @@ FIN-02 is on two RCM rows (R-02, R-03) to exercise repeated-row risk linking. `s
 ## Phase status
 
 - [x] Phase 0 – Scaffold
-- [ ] Phase 1 – RCM import and test scripts
+- [x] Phase 1 – RCM import and test scripts (live AI check pending an API key in this environment)
 - [ ] Phase 2 – Sampling and evidence upload
 - [ ] Phase 3 – AI matching and review
 - [ ] Phase 4 – Coverage, exceptions and sign-off
 - [ ] Phase 5 – Reports
 - [ ] Phase 6 – Hardening
 
+## AI conventions
+
+- Every call goes through `aiProvider()` (`lib/ai/client.ts`): it enforces the AI on/off setting and env config. Tests inject a fake with `setAiProvider()`; tests never call the live API.
+- Calls use `client.beta.messages.parse` with `betaZodOutputFormat(schema)` (structured output, validated by Zod), adaptive thinking, explicit `effort`, server-side `fallbacks: "default"`, `maxRetries: 4`. Check `stop_reason` (`refusal`, `max_tokens`) before using output.
+- Each prompt module in `lib/ai/prompts/` exports `PROMPT_VERSION`; bump it on any change to the prompt, template or schema. The version is stored on generated records and on the `AI_CALL` audit entry with model, tokens and cost (`config/ai-pricing.ts`).
+- Semantic checks beyond the schema (e.g. TOD covers all four design aspects) live next to the prompt (`validateScript`) and are re-checked at approval.
+
+## Script lifecycle
+
+DRAFT (AI or manual, editable; regenerate replaces the draft in place, before/after in the audit log) → APPROVED by a Reviewer (read-only) → editing an approved script creates draft v+1; approving it marks the old one SUPERSEDED. RCM re-import: unchanged controls keep their scripts; changed controls get a new draft for re-approval.
+
 ## Decisions log
 
 - RCM: a control linked to several risks appears on repeated rows (same Control ID). A repeated Control ID whose control fields differ is a validation error.
 - Two optional RCM columns beyond the default list: `Risk Category` and `ITGC Reliance (Y/N)` (drives the automated-control sample override).
 - Sampling: automated with ITGC reliance = 1 sample by default; no key-control override by default.
+- RCM re-import creates new Control rows under a new RcmVersion; old versions stay for history. Only `rcmVersion.isCurrent` controls are editable.
+- Approval requires the REVIEWER role. No extra segregation rule (a reviewer may approve a draft they edited) – revisit with real auth.
 - Match is per sample × attribute; the evidence used is recorded via `Citation` rows (each citation → one evidence file and location).

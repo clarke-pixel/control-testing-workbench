@@ -199,6 +199,8 @@ model Attribute {
   criterion        String
   evidenceExpected String
   mandatory        Boolean    @default(true)
+  /// TOD only: which design aspect this attribute tests (DesignAspect).
+  aspect           String?
 
   matches    Match[]
   exceptions ControlException[]

@@ -16,7 +16,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-semibold tracking-tight">
             Control Testing Workbench
           </Link>
-          <UserSwitcher />
+          <div className="flex items-center gap-5">
+            <Link href="/settings" className="text-sm text-slate-300 hover:text-white">
+              Settings
+            </Link>
+            <UserSwitcher />
+          </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-6">{children}</main>
         <footer className="border-t border-slate-200 px-6 py-3 text-xs text-slate-500">

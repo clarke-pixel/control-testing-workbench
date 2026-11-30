@@ -16,7 +16,8 @@
     "db:studio": "prisma studio",
     "fixtures": "tsx scripts/generate-fixtures.ts",
     "postinstall": "prisma generate",
-    "setup": "npm install && prisma migrate deploy && prisma db seed"
+    "setup": "npm install && prisma migrate deploy && prisma db seed",
+    "ai:smoke": "tsx scripts/ai-smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

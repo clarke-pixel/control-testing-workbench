@@ -83,3 +83,13 @@ export const labels = {
     INEFFECTIVE: "Ineffective",
   },
 } as const;
+
+/** TOD design attributes must cover all four aspects. */
+export const DesignAspect = z.enum(["RISK_ADDRESSED", "PRECISION", "COMPETENCE_AUTHORITY", "EVIDENCE_OF_REVIEW"]);
+export type DesignAspect = z.infer<typeof DesignAspect>;
+export const designAspectLabels: Record<DesignAspect, string> = {
+  RISK_ADDRESSED: "Addresses the risk",
+  PRECISION: "Precision",
+  COMPETENCE_AUTHORITY: "Competence and authority",
+  EVIDENCE_OF_REVIEW: "Evidence of review",
+};
