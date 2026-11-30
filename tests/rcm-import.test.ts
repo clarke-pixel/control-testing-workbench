@@ -18,7 +18,7 @@ describe("importRcm", () => {
     const { engagement, tester, reviewer } = await makeEngagement();
     const v1 = await importRcm({ engagementId: engagement.id, fileName: "rcm.xlsx", bytes: fixture("rcm/sample-rcm.xlsx"), userId: tester.id });
     if (!v1.ok) throw new Error("v1 should import");
-    expect(v1).toMatchObject({ version: 1, controls: 5, risks: 6, diff: null });
+    expect(v1).toMatchObject({ version: 1, controls: 7, risks: 8, diff: null });
 
     // Give FIN-01 (will change) and FIN-02 (unchanged) an approved TOE script.
     for (const ref of ["FIN-01", "FIN-02"]) {
@@ -40,7 +40,7 @@ describe("importRcm", () => {
     const versions = await db.rcmVersion.findMany({ where: { engagementId: engagement.id }, orderBy: { version: "asc" } });
     expect(versions.map((v) => [v.version, v.isCurrent])).toEqual([[1, false], [2, true]]);
     // v1 controls are kept for history.
-    expect(await db.control.count({ where: { rcmVersionId: v1.rcmVersionId } })).toBe(5);
+    expect(await db.control.count({ where: { rcmVersionId: v1.rcmVersionId } })).toBe(7);
 
     const current = await db.control.findMany({ where: { rcmVersionId: v2.rcmVersionId }, include: { testScripts: true } });
     const fin01 = current.find((c) => c.controlRef === "FIN-01")!;

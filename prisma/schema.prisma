@@ -219,7 +219,7 @@ model Population {
   storageKey   String
   sheetName    String?
   rowCount     Int
-  source       String // where the listing came from, e.g. "Oracle GL journal report"
+  source       String // where the listing came from, e.g. "GL journal report"
   uploadedById String
   uploadedAt   DateTime   @default(now())
 

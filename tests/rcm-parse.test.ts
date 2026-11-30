@@ -3,11 +3,12 @@ import { diffControls, parseRcm } from "@/lib/rcm/parse";
 import { fixture } from "./helpers";
 
 describe("parseRcm", () => {
-  it("parses the sample RCM: 5 controls, 6 risks, repeated rows linked", async () => {
+  it("parses the sample RCM: 7 controls, 8 risks, repeated rows linked", async () => {
     const r = await parseRcm(fixture("rcm/sample-rcm.xlsx"));
     if (!r.ok) throw new Error(JSON.stringify(r.errors));
-    expect(r.controls.map((c) => c.controlRef)).toEqual(["FIN-01", "FIN-02", "INV-01", "ACT-01", "SOX-01"]);
-    expect(r.risks).toHaveLength(6);
+    expect(r.controls.map((c) => c.controlRef)).toEqual(["FIN-01", "FIN-02", "INV-01", "ACT-01", "SOX-01", "CLM-01", "UW-01"]);
+    expect(r.risks).toHaveLength(8);
+    expect(r.controls.find((c) => c.controlRef === "UW-01")).toMatchObject({ frequency: "Weekly", riskRefs: ["R-08"] });
     const fin02 = r.controls.find((c) => c.controlRef === "FIN-02")!;
     expect(fin02.riskRefs).toEqual(["R-02", "R-03"]);
     expect(fin02.sourceRows).toEqual([3, 4]);
@@ -26,7 +27,7 @@ describe("parseRcm", () => {
         [2, "Control Owner", "Control Owner is required."],
         [5, "Frequency", expect.stringContaining('"Fortnightly" is not a recognised frequency')],
         [6, "Key Control (Y/N)", '"Maybe" must be Y or N.'],
-        [8, "Control ID", expect.stringContaining("Duplicate Control ID SOX-01: differs from row 7 in Control Description")],
+        [10, "Control ID", expect.stringContaining("Duplicate Control ID SOX-01: differs from row 7 in Control Description")],
       ]),
     );
     expect(r.errors).toHaveLength(4);
@@ -50,7 +51,7 @@ describe("diffControls", () => {
     expect(d.changed).toHaveLength(1);
     expect(d.changed[0].controlRef).toBe("FIN-01");
     expect(d.changed[0].fields.map((f) => f.field)).toEqual(["Control Description"]);
-    expect(d.unchanged).toEqual(["FIN-02", "INV-01", "SOX-01"]);
+    expect(d.unchanged).toEqual(["CLM-01", "FIN-02", "INV-01", "SOX-01", "UW-01"]);
   });
 });
 

@@ -25,18 +25,20 @@ async function pdfText(bytes: Buffer) {
 }
 
 describe("fixtures", () => {
-  it("RCM workbook has the default headers and 6 data rows", async () => {
+  it("RCM workbook has the default headers and 8 data rows", async () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(ab(fx("rcm/sample-rcm.xlsx")));
     const ws = wb.getWorksheet("RCM")!;
     expect(ws.getRow(1).getCell(1).value).toBe("Risk ID");
-    expect(ws.actualRowCount).toBe(7);
+    expect(ws.actualRowCount).toBe(9);
   });
 
   it("text PDF has a text layer with the reviewer sign-off", async () => {
     const { text } = await pdfText(fx("evidence/FIN-01_bank-reconciliation_Mar-26.pdf"));
     expect(text).toContain("Fiona Controller");
     expect(text).toContain("08/04/2026");
+    expect(text).toContain("London Insurance Co.");
+    expect(text).not.toMatch(/Barclays|Oracle/);
   });
 
   it("scanned PDF has no text layer (needs OCR)", async () => {

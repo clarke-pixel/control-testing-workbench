@@ -1,4 +1,4 @@
-# Control Testing Workbench
+# Clarke's Control Testing Workbench
 
 Internal tool for testing the design and operating effectiveness of controls (Finance, Actuarial, Investments, Risk, SOX), including controls operated by outsourced third parties. Claude suggests which evidence satisfies each sample and pass criterion, with verified verbatim citations; a human tester confirms or overrides every suggestion.
 

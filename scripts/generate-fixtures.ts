@@ -66,8 +66,8 @@ async function rcmFixtures() {
   invalid[4]["Key Control (Y/N)"] = "Maybe" as "Y"; // row 6: invalid Y/N
   invalid.push({
     ...rcmRows[5],
-    "Risk ID": "R-07",
-    "Control Description": "A different control that reuses the SOX-01 identifier.", // row 8: conflicting duplicate
+    "Risk ID": "R-09",
+    "Control Description": "A different control that reuses the SOX-01 identifier.", // row 10: conflicting duplicate
   });
   await writeRcm("rcm/sample-rcm-invalid.xlsx", invalid);
 
@@ -140,7 +140,7 @@ async function populationFixture() {
     ws.addRow([
       `JNL-${String(4001 + i).padStart(6, "0")}`,
       d,
-      "Example Re Ltd – GBP",
+      "London Insurance Co. – GBP",
       ["Accrual", "Reclassification", "FX revaluation", "Reinsurance recoveries", "IBNR movement"][
         Math.floor(rand() * 5)
       ],
@@ -182,8 +182,8 @@ function bankRecHtml(o: {
 }) {
   const rows = o.items.map(([d, desc, amt]) => `<tr><td>${d}</td><td>${desc}</td><td class="num">${amt}</td></tr>`).join("");
   return `<html><head><style>${docCss}</style></head><body>
-  <h1>Example Re Ltd – Bank Reconciliation</h1>
-  <div class="muted">Barclays GBP operating account ending 4471 · Oracle Fusion GL account 1010-0100</div>
+  <h1>London Insurance Co. – Bank Reconciliation</h1>
+  <div class="muted">GBP operating account ending 4471 · general ledger account 1010-0100</div>
   <h2>Period: ${o.month} (as at ${o.periodEnd})</h2>
   <table>
     <tr><th>Item</th><th class="num">GBP</th></tr>
@@ -279,12 +279,12 @@ async function evidenceFixtures(browser: Browser) {
     ["Specialty (political risk)", "18.1", "18.3", "+0.2"],
   ];
   const minutes = new Document({
-    creator: "Example Re Ltd",
+    creator: "London Insurance Co.",
     title: "Reserving Committee minutes – Q1 2026",
     sections: [
       {
         children: [
-          new Paragraph({ text: "Example Re Ltd – Reserving Committee", heading: HeadingLevel.HEADING_1 }),
+          new Paragraph({ text: "London Insurance Co. – Reserving Committee", heading: HeadingLevel.HEADING_1 }),
           new Paragraph({ text: "Minutes of the meeting held on 22 April 2026", heading: HeadingLevel.HEADING_2 }),
           new Paragraph("Present: Jide Okafor (Chair, Chief Financial Officer), Priya Raman (Chief Actuary), Tom Ellis (Head of Claims), Fiona Controller (Financial Controller). In attendance: Sam Hughes (Reserving Actuary, secretary)."),
           new Paragraph({ text: "1. Q1 2026 IBNR best estimate", heading: HeadingLevel.HEADING_2 }),
@@ -312,7 +312,7 @@ async function evidenceFixtures(browser: Browser) {
   const sum = wb.addWorksheet("Summary");
   sum.addRows([
     ["Harbour Claims Services Ltd – Paid Claims Bordereau Reconciliation"],
-    ["Client", "Example Re Ltd"],
+    ["Client", "London Insurance Co."],
     ["Bordereau period", "March 2026"],
     [],
     ["Total paid per bordereau (GBP)", 1286450.0],
@@ -368,7 +368,7 @@ async function evidenceFixtures(browser: Browser) {
         <table>
           <tr><th>Setting</th><th>Value</th></tr>
           <tr><td>Rule status</td><td>Active</td></tr>
-          <tr><td>Applies to</td><td>Manual journals, ledger "Example Re Ltd – GBP"</td></tr>
+          <tr><td>Applies to</td><td>Manual journals, ledger "London Insurance Co. – GBP"</td></tr>
           <tr><td>Condition</td><td>Journal total debits &gt;= 50,000.00 GBP</td></tr>
           <tr><td>Approver</td><td>Role: GL Journal Approver</td></tr>
           <tr><td>Self-approval</td><td>Not permitted (approver must differ from preparer)</td></tr>
@@ -385,7 +385,7 @@ async function evidenceFixtures(browser: Browser) {
     browser,
     `<html><head><style>${docCss}</style></head><body>
      <h1>Meridian Example Asset Management</h1>
-     <h2>Portfolio valuation – Example Re Ltd – as at 31 March 2026</h2>
+     <h2>Portfolio valuation – London Insurance Co. – as at 31 March 2026</h2>
      <table><tr><th>Asset class</th><th class="num">Manager valuation (£)</th><th class="num">Custodian (£)</th><th class="num">Difference (£)</th></tr>
      <tr><td>UK gilts</td><td class="num">412,880,000</td><td class="num">412,880,000</td><td class="num">0</td></tr>
      <tr><td>US Treasuries</td><td class="num">265,104,500</td><td class="num">265,061,200</td><td class="num">43,300</td></tr>
@@ -393,15 +393,15 @@ async function evidenceFixtures(browser: Browser) {
      <tr><td>Money market funds</td><td class="num">54,200,000</td><td class="num">54,200,000</td><td class="num">0</td></tr>
      <tr><td><b>Total</b></td><td class="num"><b>920,914,750</b></td><td class="num"><b>920,871,450</b></td><td class="num"><b>43,300</b></td></tr></table>
      <p>Total difference of £43,300 represents 0.005% of portfolio value, below the 0.1% investigation threshold. Difference relates to a pricing-source timing difference on one US Treasury holding.</p>
-     <p class="muted">Comparison performed by Example Re Investment Accounting: K. Adeyemi, 09/04/2026. Approved: H. Lowe, Head of Investments, 14/04/2026.</p>
+     <p class="muted">Comparison performed by London Insurance Co. Investment Accounting: K. Adeyemi, 09/04/2026. Approved: H. Lowe, Head of Investments, 14/04/2026.</p>
      </body></html>`,
   );
   const boundary = "----=_Part_CTW_0001";
   const eml = [
     "From: Meridian Client Reporting <reporting@meridian-example.test>",
-    "To: Investment Accounting <invacct@example-re.test>",
-    "Cc: Harriet Lowe <h.lowe@example-re.test>",
-    "Subject: Example Re Ltd - Q1 2026 portfolio valuation and custodian comparison",
+    "To: Investment Accounting <invacct@londoninsurance.test>",
+    "Cc: Harriet Lowe <h.lowe@londoninsurance.test>",
+    "Subject: London Insurance Co. - Q1 2026 portfolio valuation and custodian comparison",
     "Date: Thu, 09 Apr 2026 16:05:00 +0100",
     "Message-ID: <q1-2026-valuation@meridian-example.test>",
     "MIME-Version: 1.0",
@@ -413,7 +413,7 @@ async function evidenceFixtures(browser: Browser) {
     "",
     "Dear Investment Accounting team,",
     "",
-    "Please find attached the portfolio valuation for Example Re Ltd as at 31 March 2026,",
+    "Please find attached the portfolio valuation for London Insurance Co. as at 31 March 2026,",
     "with the comparison to the custodian statement. The total difference is £43,300",
     "(0.005% of portfolio value), which is below the 0.1% threshold.",
     "",
@@ -421,9 +421,9 @@ async function evidenceFixtures(browser: Browser) {
     "Meridian Client Reporting",
     "",
     `--${boundary}`,
-    'Content-Type: application/pdf; name="Meridian_valuation_ExampleRe_31Mar26.pdf"',
+    'Content-Type: application/pdf; name="Meridian_valuation_LondonInsurance_31Mar26.pdf"',
     "Content-Transfer-Encoding: base64",
-    'Content-Disposition: attachment; filename="Meridian_valuation_ExampleRe_31Mar26.pdf"',
+    'Content-Disposition: attachment; filename="Meridian_valuation_LondonInsurance_31Mar26.pdf"',
     "",
     valPdf.toString("base64").replace(/.{76}/g, "$&\r\n"),
     `--${boundary}--`,
@@ -446,10 +446,10 @@ async function evidenceFixtures(browser: Browser) {
         "",
         "Regards,",
         "Dana Mercer",
-        "Delegated Authority Manager, Example Re Ltd",
+        "Delegated Authority Manager, London Insurance Co.",
       ].join("\r\n"),
       fromName: "Dana Mercer",
-      fromEmail: "d.mercer@example-re.test",
+      fromEmail: "d.mercer@londoninsurance.test",
       to: [{ name: "Liam Brennan", email: "l.brennan@harbour-claims.test" }],
       sentAt: new Date("2026-04-14T11:20:00Z"),
       attachments: [

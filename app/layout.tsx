@@ -4,7 +4,7 @@ import { UserSwitcher } from "@/components/UserSwitcher";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Control Testing Workbench",
+  title: "Clarke's Control Testing Workbench",
   description: "Design and operating effectiveness testing of controls, with AI-assisted evidence matching and human confirmation.",
 };
 
@@ -14,7 +14,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
         <header className="flex items-center justify-between bg-slate-900 px-6 py-3 text-white">
           <Link href="/" className="font-semibold tracking-tight">
-            Control Testing Workbench
+            Clarke&apos;s Control Testing Workbench
           </Link>
           <div className="flex items-center gap-5">
             <Link href="/settings" className="text-sm text-slate-300 hover:text-white">

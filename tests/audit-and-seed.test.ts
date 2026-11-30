@@ -23,13 +23,13 @@ afterAll(async () => {
 });
 
 describe("seed", () => {
-  it("loads one engagement with the 5 sample controls and 6 risks", async () => {
+  it("loads one engagement with the 7 sample controls and 8 risks", async () => {
     runSeed();
     expect(await seedDb.engagement.count()).toBe(1);
     expect(await seedDb.user.count()).toBe(2);
     const controls = await seedDb.control.findMany({ include: { risks: { include: { risk: true } } } });
-    expect(controls.map((c) => c.controlRef).sort()).toEqual(["ACT-01", "FIN-01", "FIN-02", "INV-01", "SOX-01"]);
-    expect(await seedDb.risk.count()).toBe(6);
+    expect(controls.map((c) => c.controlRef).sort()).toEqual(["ACT-01", "CLM-01", "FIN-01", "FIN-02", "INV-01", "SOX-01", "UW-01"]);
+    expect(await seedDb.risk.count()).toBe(8);
     const fin02 = controls.find((c) => c.controlRef === "FIN-02")!;
     expect(fin02.risks.map((r) => r.risk.riskRef).sort()).toEqual(["R-02", "R-03"]);
     expect(fin02.frequency).toBe("Monthly"); // normalised from "monthly"

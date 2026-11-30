@@ -1,4 +1,4 @@
-# Control Testing Workbench – notes for Claude Code
+# Clarke's Control Testing Workbench – notes for Claude Code
 
 @AGENTS.md
 
@@ -77,7 +77,7 @@ npm run ai:smoke       # LIVE: draft TOD+TOE for every control via the Claude AP
 
 To reset the dev database: stop the dev server, delete `prisma/dev.db`, then run `npx prisma migrate deploy && npm run db:seed`. (`prisma migrate reset` refuses to run under an AI agent without explicit user consent.)
 
-## Fixtures (Example Re Ltd, fictitious)
+## Fixtures (London Insurance Co., fictitious)
 
 | Control | Performer | Freq | Evidence fixture |
 |---|---|---|---|
@@ -86,8 +86,10 @@ To reset the dev database: stop the dev server, delete `prisma/dev.db`, then run
 | INV-01 valuation check | Meridian Example AM | Quarterly | EML with PDF attachment |
 | ACT-01 reserving committee | In-house | Quarterly | DOCX minutes |
 | SOX-01 journal approval | In-house, automated, ITGC reliance | Multiple-daily | PNG config screenshot; 412-row journal population |
+| CLM-01 large-loss claims authority review | In-house | Monthly | none yet (Phase 2) |
+| UW-01 underwriting authority check | In-house | Weekly | none yet (Phase 2) |
 
-FIN-02 is on two RCM rows (R-02, R-03) to exercise repeated-row risk linking. `sample-rcm-invalid.xlsx` and `sample-rcm-v2.xlsx` support the Phase 1 validation and diff tests.
+7 controls, 8 risks. No real bank or system vendor names are used. FIN-02 is on two RCM rows (R-02, R-03) to exercise repeated-row risk linking. `sample-rcm-invalid.xlsx` and `sample-rcm-v2.xlsx` support the Phase 1 validation and diff tests.
 
 ## Phase status
 
