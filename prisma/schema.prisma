@@ -1,0 +1,439 @@
+// Control Testing Workbench – data model.
+//
+// Portability rules (SQLite now, Postgres later):
+//   * No Prisma enums: enum-like fields are String columns validated by Zod
+//     against the unions in lib/domain/enums.ts.
+//   * Structured payloads use Json (TEXT on SQLite, jsonb on Postgres).
+//   * No raw SQL, no SQLite-only features. Switching provider is a one-line change.
+//
+// AI-versus-human principle: AI output lives in ai* columns; human decisions live
+// in human*/decided* columns. Nothing derives a test conclusion from ai* alone.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ───────────────────────────── People and settings ─────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      String // UserRole: TESTER | REVIEWER
+  createdAt DateTime @default(now())
+
+  engagementsCreated Engagement[] @relation("EngagementCreatedBy")
+  auditLogs          AuditLog[]
+}
+
+/// Application-wide settings (sample-sizing table, AI on/off, cost rates).
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+// ───────────────────────────── Engagement and RCM ─────────────────────────────
+
+model Engagement {
+  id          String    @id @default(cuid())
+  name        String
+  periodStart DateTime
+  periodEnd   DateTime
+  status      String    @default("PLANNING") // EngagementStatus
+  createdById String
+  createdBy   User      @relation("EngagementCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  signedOffById String?
+  signedOffAt   DateTime?
+  lockedAt      DateTime?
+
+  rcmVersions RcmVersion[]
+  risks       Risk[]
+  controls    Control[]
+  populations Population[]
+  evidence    Evidence[]
+  exceptions  ControlException[]
+  reports     ReportRun[]
+  auditLogs   AuditLog[]
+}
+
+/// One imported RCM workbook. Re-import creates a new version; the previous
+/// version's controls are kept (superseded) so history and diffs survive.
+model RcmVersion {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id])
+  version      Int
+  fileName     String
+  sha256       String
+  storageKey   String
+  importedById String
+  importedAt   DateTime   @default(now())
+  /// Diff against the previous version: { added: [], removed: [], changed: [{controlRef, fields}] }
+  diff         Json?
+  isCurrent    Boolean    @default(true)
+
+  risks    Risk[]
+  controls Control[]
+
+  @@unique([engagementId, version])
+}
+
+model Risk {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id])
+  rcmVersionId String
+  rcmVersion   RcmVersion @relation(fields: [rcmVersionId], references: [id])
+  riskRef      String // business Risk ID from the RCM, e.g. "R-01"
+  description  String
+  category     String?
+
+  controls ControlRisk[]
+
+  @@unique([rcmVersionId, riskRef])
+}
+
+model Control {
+  id            String     @id @default(cuid())
+  engagementId  String
+  engagement    Engagement @relation(fields: [engagementId], references: [id])
+  rcmVersionId  String
+  rcmVersion    RcmVersion @relation(fields: [rcmVersionId], references: [id])
+  controlRef    String // business Control ID, e.g. "FIN-01"
+  description   String
+  owner         String
+  performer     String // "In-house" or the third-party provider's name
+  performerType String // PerformerType: IN_HOUSE | THIRD_PARTY
+  frequency     String // Frequency (normalised)
+  isKey         Boolean
+  nature        String // ControlNature: MANUAL | AUTOMATED
+  controlType   String // ControlType: PREVENTIVE | DETECTIVE
+  assertion     String?
+  system        String?
+  /// Automated control relying on effective ITGCs (drives the sample-size override).
+  itgcReliance  Boolean    @default(false)
+  /// RCM row number(s) the control came from, for import error reporting.
+  sourceRows    Json?
+
+  // Sample plan
+  plannedSampleSize   Int?
+  sampleSizeBasis     String? // e.g. "Frequency table: Monthly = 2" or "Override"
+  sampleSizeOverrideRationale String?
+
+  // Reviewer conclusion (phase 4)
+  conclusion          String? // ControlConclusion
+  conclusionRationale String?
+  concludedById       String?
+  concludedAt         DateTime?
+
+  risks       ControlRisk[]
+  testScripts TestScript[]
+  populations Population[]
+  samples     Sample[]
+  evidence    Evidence[]
+  evidenceLinks EvidenceLink[]
+
+  @@unique([rcmVersionId, controlRef])
+  @@index([engagementId])
+}
+
+/// A control can mitigate several risks (repeated rows in the RCM).
+model ControlRisk {
+  controlId String
+  control   Control @relation(fields: [controlId], references: [id], onDelete: Cascade)
+  riskId    String
+  risk      Risk    @relation(fields: [riskId], references: [id], onDelete: Cascade)
+
+  @@id([controlId, riskId])
+}
+
+// ───────────────────────────── Test scripts ─────────────────────────────
+
+model TestScript {
+  id              String    @id @default(cuid())
+  controlId       String
+  control         Control   @relation(fields: [controlId], references: [id])
+  type            String // ScriptType: TOD | TOE
+  version         Int
+  status          String    @default("DRAFT") // ScriptStatus: DRAFT | APPROVED | SUPERSEDED
+  /// Prompt version and model used to draft it; null if written by hand.
+  promptVersion   String?
+  aiModel         String?
+  regenerationInstructions String?
+  createdById     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  approvedById    String?
+  approvedAt      DateTime?
+
+  steps      TestStep[]
+  attributes Attribute[]
+
+  @@unique([controlId, type, version])
+}
+
+model TestStep {
+  id          String     @id @default(cuid())
+  scriptId    String
+  script      TestScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  order       Int
+  instruction String
+}
+
+/// A pass criterion (A, B, C…). Must be single, binary and evidence-checkable.
+model Attribute {
+  id               String     @id @default(cuid())
+  scriptId         String
+  script           TestScript @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  label            String // "A", "B", …
+  order            Int
+  criterion        String
+  evidenceExpected String
+  mandatory        Boolean    @default(true)
+
+  matches    Match[]
+  exceptions ControlException[]
+}
+
+// ───────────────────────────── Population and samples ─────────────────────────────
+
+model Population {
+  id           String     @id @default(cuid())
+  engagementId String
+  engagement   Engagement @relation(fields: [engagementId], references: [id])
+  controlId    String
+  control      Control    @relation(fields: [controlId], references: [id])
+  fileName     String
+  sha256       String
+  storageKey   String
+  sheetName    String?
+  rowCount     Int
+  source       String // where the listing came from, e.g. "Oracle GL journal report"
+  uploadedById String
+  uploadedAt   DateTime   @default(now())
+
+  items   PopulationItem[]
+  samples Sample[]
+}
+
+model PopulationItem {
+  id           String     @id @default(cuid())
+  populationId String
+  population   Population @relation(fields: [populationId], references: [id], onDelete: Cascade)
+  rowNumber    Int // spreadsheet row number, for traceability back to the listing
+  itemRef      String // the row's identifier, e.g. a journal number
+  data         Json
+
+  samples Sample[]
+
+  @@index([populationId])
+}
+
+model Sample {
+  id               String          @id @default(cuid())
+  controlId        String
+  control          Control         @relation(fields: [controlId], references: [id])
+  reference        String // e.g. "Mar-26 reconciliation" or "JNL-004512"
+  selectionMethod  String // SelectionMethod: RANDOM_SEEDED | MANUAL
+  /// Seed and draw position, so a seeded selection can be reproduced exactly.
+  seed             String?
+  selectionIndex   Int?
+  populationId     String?
+  population       Population?     @relation(fields: [populationId], references: [id])
+  populationItemId String?
+  populationItem   PopulationItem? @relation(fields: [populationItemId], references: [id])
+  periodStart      DateTime?
+  periodEnd        DateTime?
+  createdById      String
+  createdAt        DateTime        @default(now())
+
+  evidence      Evidence[]
+  evidenceLinks EvidenceLink[]
+  matches       Match[]
+  exceptions    ControlException[]
+
+  @@index([controlId])
+}
+
+// ───────────────────────────── Evidence ─────────────────────────────
+
+model Evidence {
+  id            String     @id @default(cuid())
+  engagementId  String
+  engagement    Engagement @relation(fields: [engagementId], references: [id])
+  /// Optional upload context (uploaded against a control or a sample).
+  controlId     String?
+  control       Control?   @relation(fields: [controlId], references: [id])
+  sampleId      String?
+  sample        Sample?    @relation(fields: [sampleId], references: [id])
+  /// Email attachments point at the parent email.
+  parentId      String?
+  parent        Evidence?  @relation("EvidenceChildren", fields: [parentId], references: [id])
+  children      Evidence[] @relation("EvidenceChildren")
+  fileName      String
+  storageKey    String
+  sha256        String
+  mimeType      String
+  sizeBytes     Int
+  /// Set when an identical file (same SHA-256) already exists in the engagement.
+  duplicateOfId String?
+  uploadedById  String
+  uploadedAt    DateTime   @default(now())
+
+  extractionStatus String  @default("PENDING") // ExtractionStatus
+  extractionError  String?
+  extractedText    String?
+  /// Location map: segments of extractedText with their source location
+  /// (PDF page, DOCX paragraph, XLSX sheet!range, email header/body/attachment).
+  locationMap      Json?
+  ocrUsed          Boolean @default(false)
+  pageCount        Int?
+
+  links     EvidenceLink[]
+  citations Citation[]
+
+  @@index([engagementId])
+  @@index([engagementId, sha256])
+}
+
+/// Classification: which control/sample a piece of evidence relates to.
+/// AI suggests (status SUGGESTED); a human confirms or rejects.
+model EvidenceLink {
+  id           String    @id @default(cuid())
+  evidenceId   String
+  evidence     Evidence  @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  controlId    String
+  control      Control   @relation(fields: [controlId], references: [id])
+  sampleId     String?
+  sample       Sample?   @relation(fields: [sampleId], references: [id])
+  source       String // LinkSource: AI | HUMAN
+  status       String // LinkStatus: SUGGESTED | CONFIRMED | REJECTED
+  aiConfidence String?
+  aiRationale  String?
+  aiModel      String?
+  promptVersion String?
+  decidedById  String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([controlId])
+  @@index([evidenceId])
+}
+
+// ───────────────────────────── Matching ─────────────────────────────
+
+/// One sample × attribute evaluation. Citations link it to the evidence used.
+model Match {
+  id          String    @id @default(cuid())
+  sampleId    String
+  sample      Sample    @relation(fields: [sampleId], references: [id])
+  attributeId String
+  attribute   Attribute @relation(fields: [attributeId], references: [id])
+
+  // AI suggestion (never a conclusion by itself)
+  aiVerdict     String? // AiVerdict: SATISFIED | NOT_SATISFIED | INSUFFICIENT_EVIDENCE
+  aiConfidence  String? // Confidence: HIGH | MEDIUM | LOW
+  aiRationale   String?
+  /// e.g. ["CITATION_NOT_VERIFIED"]
+  aiFlags       Json?
+  aiModel       String?
+  promptVersion String?
+  aiRunAt       DateTime?
+
+  // Human decision (the only thing that drives status and conclusions)
+  humanDecision  String? // HumanDecision: ACCEPTED | OVERRIDDEN | MORE_EVIDENCE_REQUESTED
+  humanVerdict   String? // FinalVerdict: SATISFIED | NOT_SATISFIED
+  humanRationale String?
+  decidedById    String?
+  decidedAt      DateTime?
+
+  citations Citation[]
+  exception ControlException?
+
+  @@unique([sampleId, attributeId])
+}
+
+model Citation {
+  id            String   @id @default(cuid())
+  matchId       String
+  match         Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  evidenceId    String
+  evidence      Evidence @relation(fields: [evidenceId], references: [id])
+  /// { kind: "pdf", page } | { kind: "xlsx", sheet, range } | { kind: "docx", paragraph } | …
+  location      Json
+  verbatimQuote String
+  verified      Boolean  @default(false)
+  similarity    Float?
+  source        String   @default("AI") // AI | HUMAN
+}
+
+// ───────────────────────────── Exceptions ─────────────────────────────
+
+model ControlException {
+  id                 String     @id @default(cuid())
+  engagementId       String
+  engagement         Engagement @relation(fields: [engagementId], references: [id])
+  matchId            String?    @unique
+  match              Match?     @relation(fields: [matchId], references: [id])
+  sampleId           String
+  sample             Sample     @relation(fields: [sampleId], references: [id])
+  attributeId        String
+  attribute          Attribute  @relation(fields: [attributeId], references: [id])
+  description        String
+  severity           String? // Severity: DEFICIENCY | SIGNIFICANT_DEFICIENCY | MATERIAL_WEAKNESS
+  extent             String? // Extent: ISOLATED | SYSTEMIC
+  managementResponse String?
+  remediationDate    DateTime?
+  raisedById         String
+  raisedAt           DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+}
+
+// ───────────────────────────── Reports and audit ─────────────────────────────
+
+model ReportRun {
+  id            String     @id @default(cuid())
+  engagementId  String
+  engagement    Engagement @relation(fields: [engagementId], references: [id])
+  version       Int
+  format        String // ReportFormat: DOCX | XLSX | PDF
+  storageKey    String
+  sha256        String
+  generatedById String
+  generatedAt   DateTime   @default(now())
+}
+
+/// Append-only. The Prisma client in lib/db.ts refuses update/delete on this model.
+model AuditLog {
+  id           String      @id @default(cuid())
+  at           DateTime    @default(now())
+  actorId      String?
+  actor        User?       @relation(fields: [actorId], references: [id])
+  engagementId String?
+  engagement   Engagement? @relation(fields: [engagementId], references: [id])
+  action       String // AuditAction
+  entityType   String
+  entityId     String?
+  before       Json?
+  after        Json?
+  details      Json?
+
+  // AI call metadata
+  aiModel       String?
+  promptVersion String?
+  inputTokens   Int?
+  outputTokens  Int?
+  costUsd       Float?
+
+  @@index([engagementId, at])
+  @@index([entityType, entityId])
+}

@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
+// Cache Components is deliberately off: every page reads live engagement state
+// (and the current user), so all rendering is dynamic per request.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3", "playwright", "pdfjs-dist", "exceljs", "mailparser", "@kenjiuno/msgreader", "mammoth"],
   turbopack: {
     rules: {
       "*.css": {
